@@ -1,0 +1,58 @@
+version: "3.9"
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: desafio
+      MYSQL_USER: root9844
+      MYSQL_PASSWORD: root9844
+    ports:
+      - "3306:3306"
+    command: --default-authentication-plugin=mysql_native_password
+    volumes:
+      - ./mysql-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-uroot", "-proot9844"]
+      interval: 2s
+      retries: 10
+
+
+
+  backend:
+    build:
+      context: ./desafio-api
+    container_name: desafio-backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DB}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+    command: >
+      sh -c "
+        echo 'Esperando MySQL...';
+        until nc -z mysql 3306; do
+          echo 'Banco não disponível - aguardando 2s...';
+          sleep 2;
+        done;
+        echo 'Banco pronto! Iniciando backend...';
+        java -jar app.jar
+      "
+
+  frontend:
+    build:
+      context: ./desafio-app
+      dockerfile: Dockerfile
+    container_name: desafio-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  desafio_mysql_data:
